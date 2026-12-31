@@ -32,7 +32,7 @@ h2{color:var(--main)}
 .inv .pay{margin-top:8px;background:#fdf1cf;border:2px solid #e2a21f}.inv .pay th,.inv .pay td{border:0;border-bottom:1px solid #e2c77f;text-align:center;padding:2px 8px}.inv .state{background:#f6b81e;border-radius:20px;padding:0 20px;font-weight:800}
 .inv .foot{display:flex;justify-content:space-between;align-items:end;text-align:center;gap:8px;margin-top:6px}.inv .foot img{width:22%;max-width:140px}.inv .thanks{font-size:24px;font-weight:800;margin-bottom:8px}.stamp{width:92px;height:92px;border:3px double #1d4ed8;color:#1d4ed8;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800;padding:6px;margin:4px auto}
 @page{size:A4;margin:12mm}
-@media print{body{background:#fff}main{max-width:none;padding:0}main>h1,main>small,#roles,#tabs,.noprint{display:none!important}.sheet{padding:0;overflow:visible;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}}
+@media print{main>small{display:none!important}body{background:#fff}main{max-width:none;padding:0}main>h1,main>small,#roles,#tabs,.noprint{display:none!important}.sheet{padding:0;overflow:visible;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}}
 </style>
 </head>
 <body>
@@ -41,6 +41,7 @@ h2{color:var(--main)}
 <div id="msg" role="status"></div>
 <nav id="roles"></nav><nav id="tabs"></nav>
 <div id="view"></div>
+<small style="display:block;text-align:center;opacity:.5">نسخة 14</small>
 </main>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
@@ -55,9 +56,10 @@ const kid=(n,c,nid,fee,paid)=>({n,c,nid,fee,paid,num:4,p:'ولي الأمر 0790
 const seed={kids:[],teachers:[],buses:[],les:[],att:{},hol:[],posts:[],notes:{},tn:{},outs:[],msg:[],seq:0,school:{name:'',addr:'',phone:'',email:'',logo:'',tag:'تعليم .. تربية .. بناء مستقبل أفضل',year:'2027'}};
 const toMail=u=>{u=String(u).trim().toLowerCase();return u.includes('@')?u:u+'@nova.app'};
 const OWNER='majd.althaher.2@gmail.com';
-const allow={owner:['الإدارة','المعلمة','الحسابات','المالك'],admin:['الإدارة','المعلمة','الحسابات'],teacher:['المعلمة'],finance:['المالية'],parent:['الأهل']};
+const allow={owner:['المالك'],ownerin:['الإدارة','المعلمة','الحسابات','المالك'],admin:['الإدارة','المعلمة','الحسابات'],teacher:['المعلمة'],finance:['المالية'],parent:['الأهل']};
 const RN={admin:'إدارة المدرسة',teacher:'معلمة',finance:'مالية'};
 const PARENT=new URLSearchParams(location.search).has('p');let pub={};
+let openSid=null,mainName='';
 let sid='main',role='',people=[];
 const canRead={teacher:['kids','att','hol','posts','notes','les','school','outs'],finance:['kids','school','seq']};
 const canWrite={teacher:['att','posts','notes','outs'],finance:['kids','seq']};
@@ -74,10 +76,10 @@ function takeSplit(k,snap){const list=snap.docs.map(d=>[d.id,k=='att'?d.data():J
 lastD[k]=Object.fromEntries(list.map(([id,x])=>[id,JSON.stringify(x)]));db[k]=SPLIT[k]=='map'?Object.fromEntries(list):list.map(x=>x[1])}
 async function putImg(data){const id=newId();imgs[id]=data;await setDoc(doc(fs,'schools',sid,'img',id),{d:data});return 'img:'+id}
 function fillImgs(){document.querySelectorAll?.('img[data-img]').forEach(async el=>{const id=el.dataset.img;if(!imgs[id])imgs[id]=(await getDoc(doc(fs,'schools',sid,'img',id))).data()?.d;if(imgs[id])el.src=imgs[id]})}
-const save=()=>{if(role=='parent')return;publish();for(const k of canWrite[role]||Object.keys(seed)){if(SPLIT[k]){saveSplit(k);continue}const v=JSON.stringify(db[k]);if(v!==last[k]){last[k]=v;setDoc(doc(fs,'schools',sid,'app',k),{v}).catch(fail)}}};
+const save=()=>{if(role=='parent'||(role=='owner'&&!openSid))return;publish();for(const k of canWrite[role]||Object.keys(seed)){if(SPLIT[k]){saveSplit(k);continue}const v=JSON.stringify(db[k]);if(v!==last[k]){last[k]=v;setDoc(doc(fs,'schools',sid,'app',k),{v}).catch(fail)}}};
 const today=new Date().toLocaleDateString('en-CA');
 const e=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const tabs={'المالية':['المالية'],'المالك':['المدارس','إعدادات التطبيق'],'الحسابات':['المستخدمين','إعدادات التطبيق'],'الإدارة':['الإدارة','المالية','الحضور والغياب','الحصص'],'المعلمة':['الحضور','حصصي','الواجبات والامتحانات','المغادرات','التقييم'],'الأهل':['ملف الطالب','الأقساط','الحصص','الواجبات والامتحانات']};
+const tabs={'المالية':['المالية'],'المالك':['المدارس'],'الحسابات':['المستخدمين','إعدادات التطبيق'],'الإدارة':['الإدارة','المالية','الحضور والغياب','التقارير','الحصص'],'المعلمة':['الحضور','حصصي','الواجبات والامتحانات','المغادرات','التقييم'],'الأهل':['ملف الطالب','الأقساط','الحصص','الواجبات والامتحانات']};
 const S={user:null,side:null,role:'الإدارة',tab:'الإدارة',sub:'الطلاب',cls:CL[0],kid:null,edit:null,tch:'رنا',me:null,day:today,from:today.slice(0,8)+'01',to:today};
 const row=(a,b='',c='')=>`<div class="row"><div><b>${a}</b><small>${b}</small></div><div>${c}</div></div>`;
 const list=a=>`<div class="list">${a.join('')||row('لا يوجد شيء بعد')}</div>`;
@@ -89,7 +91,7 @@ const sel=(n,l,a,v)=>`<label>${l} <select name="${n}">${a.map(x=>`<option${x==v?
 const H=t=>`<h2>${t}</h2>`;
 const names=()=>db.teachers.map(t=>t.n);
 const at=(d,i)=>(db.att[d]||{})[i];
-const inCls=()=>db.kids.map((k,i)=>[k,i]).filter(x=>x[0].c==S.cls);
+const inCls=()=>db.kids.map((k,i)=>[k,i]).filter(x=>x[0].c==S.cls&&!x[0].del);
 const exams=t=>list(db.posts.filter(p=>p.c==S.cls&&(!t||p.t==t)).map(p=>row(e(p.x)||'صورة',e(`${p.t}، ${p.d}${p.tch?'، المعلمة '+p.tch:''}`)+(p.img?`<img ${p.img.startsWith('img:')?'data-img="'+p.img.slice(4)+'"':'src="'+p.img+'"'} alt="صورة" style="display:block;max-width:100%">`:''))));
 const lessonRow=(l,full)=>row(e(l.s),e(`${l.h}، ${full?l.c:'المعلمة '+l.t}`));
 function schedule(){const now=new Date().toTimeString().slice(0,5),l=db.les.filter(x=>x.c==S.cls).sort((a,b)=>a.h.localeCompare(b.h));
@@ -98,11 +100,11 @@ return row('الحصة الجارية: '+e(cur?cur.s:'لا يوجد'),'التا�
 const byTeacher=()=>list(db.les.filter(x=>x.t==S.tch).sort((a,b)=>a.h.localeCompare(b.h)).map(x=>lessonRow(x,1)));
 function report(){const ids=inCls(),off=db.hol.includes(S.day),days=Object.keys(db.att).filter(d=>d>=S.from&&d<=S.to&&!db.hol.includes(d));
 const count=(i,s)=>days.filter(d=>at(d,i)==s).length;
-return nav('cls',CL)+`<nav>${pbtn('طباعة تقرير اليوم','day')}${pbtn('طباعة التقرير الإجمالي','sum')}</nav>`+H('تقرير يوم')+inp('day','اليوم','date',S.day)+`<nav><button data-k="hol">${off?'إلغاء العطلة':'تسجيل كعطلة'}</button></nav>`+(off?row('هذا اليوم عطلة'):list(ids.map(([k,i])=>row(e(k.n),'',at(S.day,i)||'لم يسجل'))))+H('التقرير الإجمالي')+inp('from','من','date',S.from)+inp('to','إلى','date',S.to)+list([row('أيام العطلة','',db.hol.filter(d=>d>=S.from&&d<=S.to).length),...ids.map(([k,i])=>row(e(k.n),`حضور ${count(i,'حاضر')}، غياب ${count(i,'غائب')}، إجازة ${count(i,'إجازة')}`))])}
+return nav('cls',CL)+`<nav>${pbtn('طباعة تقرير اليوم','day')}${pbtn('طباعة التقرير الإجمالي','sum')}</nav>`+H('تقرير يوم')+inp('day','اليوم','date',S.day)+`<nav><button data-k="hol">${off?'إلغاء العطلة':'تسجيل كعطلة'}</button></nav>`+(off?row('هذا اليوم عطلة'):list(ids.map(([k,i])=>row(e(k.n),'',at(S.day,i)||'لم يسجل'))))+H('التقرير الإجمالي')+inp('from','من','date',S.from)+inp('to','إلى','date',S.to)+list([row('أيام العطلة','',db.hol.filter(d=>d>=S.from&&d<=S.to).length),...ids.map(([k,i])=>row(e(k.n),`حضور ${count(i,'حاضر')}، غياب ${count(i,'غائب')}، إجازة ${count(i,'إجازة')}، مغادرة ${count(i,'مغادرة')}`))])}
 function students(){const k=db.kids[S.edit]||{c:S.cls};
-return nav('cls',CL)+list(inCls().map(([s,i])=>row(e(s.n),e(s.ill?'مرض: '+s.ill:s.p),btn('تعديل','edit',i))))+`<nav>${btn('إضافة طالب جديد','edit','new')}</nav>`+(S.edit===null?'':form('kid',inp('n','اسم الطالب الرباعي','text',k.n)+inp('nid','الرقم الوطني للطالب','text',k.nid)+sel('c','الشعبة',CL,k.c)+inp('p','اسم ولي الأمر','text',k.p)+inp('phone','هاتف ولي الأمر','tel',k.phone)+inp('pw','باسورد الأهل (6 خانات، أول مرة)','text','',false)+inp('ill','هل يعاني من مرض؟ اذكره','text',k.ill,false)+sel('bus','الباص',[...db.buses.map(b=>b.no),'بدون'],k.bus)+sel('trip','الجولة',R,k.trip)+feeInputs(k)+(S.edit=='new'?inp('down','المبلغ المدفوع الآن','number',0):'')))}
+return nav('cls',CL)+list(inCls().map(([s,i])=>row(e(s.n),e(s.ill?'مرض: '+s.ill:s.p),btn('تعديل','edit',i)+` <button data-k="rm" data-v="${i}">${S.rm===i?'اضغط للتأكيد':'حذف'}</button>`)))+`<nav>${btn('إضافة طالب جديد','edit','new')}</nav>`+(S.edit===null?'':form('kid',inp('n','اسم الطالب الرباعي','text',k.n)+inp('nid','الرقم الوطني للطالب','text',k.nid)+sel('c','الشعبة',CL,k.c)+inp('p','اسم ولي الأمر','text',k.p)+inp('phone','هاتف ولي الأمر','tel',k.phone)+inp('pw','باسورد الأهل (6 خانات، أول مرة)','text','',false)+inp('ill','هل يعاني من مرض؟ اذكره','text',k.ill,false)+sel('bus','الباص',[...db.buses.map(b=>b.no),'بدون'],k.bus)+sel('trip','الجولة',R,k.trip)+feeInputs(k)+(S.edit=='new'?inp('down','المبلغ المدفوع الآن','number',0):'')))}
 function teachers(){return list(db.teachers.map((t,i)=>row(e(t.n),e(`الشعب: ${t.c||'-'}، النصاب: ${t.load} حصة`+(t.nid?`، الموبايل: ${t.p}، التعيين: ${t.hire}، الراتب: ${t.sal}، الرقم الوطني: ${t.nid}، السكن: ${t.addr}، المؤهل: ${t.edu}`:''))+(db.tn[t.n]||[]).map(x=>'<br>تقييم: '+e(x)).join(''))))+H('إضافة معلمة')+form('teacher',inp('n','الاسم')+inp('load','النصاب (عدد الحصص)','number')+inp('hire','تاريخ التعيين','date')+inp('sal','الراتب','number')+inp('nid','الرقم الوطني')+inp('p','الموبايل','tel')+inp('addr','السكن')+inp('edu','المؤهل العلمي')+CL.map(c=>`<label><input type="checkbox" name="s" value="${c}"> ${c}</label>`).join(''))+H('تقييم معلمة')+form('tnote',sel('n','المعلمة',names())+inp('x','التقييم'))}
-function buses(){return db.buses.map(b=>H('باص رقم '+e(b.no))+list([row('السائق: '+e(b.driver),e(b.dp)),row('المرافقة: '+e(b.esc),e(b.ep)),...R.map(r=>row('الجولة '+r+'، الساعة '+e(b['h'+r]),e(`من ${b['f'+r]} إلى ${b['t'+r]}`),db.kids.filter(k=>k.bus==b.no&&k.trip==r).length+' طلاب'))])).join('')+H('إضافة باص')+form('bus',inp('no','رقم الباص')+inp('driver','اسم السائق')+inp('dp','هاتف السائق','tel')+inp('esc','اسم المرافقة')+inp('ep','رقم المرافقة','tel')+R.map(r=>inp('f'+r,`جولة ${r} من`)+inp('t'+r,'إلى')+inp('h'+r,'الساعة','time')).join(''))}
+function buses(){return db.buses.map(b=>H('باص رقم '+e(b.no))+list([row('السائق: '+e(b.driver),e(b.dp)),row('المرافقة: '+e(b.esc),e(b.ep)),...R.map(r=>row('الجولة '+r+'، الساعة '+e(b['h'+r]),e(`من ${b['f'+r]} إلى ${b['t'+r]}`),db.kids.filter(k=>!k.del&&k.bus==b.no&&k.trip==r).length+' طلاب'))])).join('')+H('إضافة باص')+form('bus',inp('no','رقم الباص')+inp('driver','اسم السائق')+inp('dp','هاتف السائق','tel')+inp('esc','اسم المرافقة')+inp('ep','رقم المرافقة','tel')+R.map(r=>inp('f'+r,`جولة ${r} من`)+inp('t'+r,'إلى')+inp('h'+r,'الساعة','time')).join(''))}
 const outs=()=>list(db.outs.map(o=>row(e(o.n),e(`${o.d} ${o.h}، ${o.why}، استلمه: ${o.who}`))));
 function finance(){const k=db.kids[S.kid],ok=k&&k.c==S.cls;
 return nav('cls',CL)+`<nav>${inCls().map(([s,i])=>btn(s.n,'kid',i)).join('')}</nav>`+(!ok?'<small>اختر الطالب</small>':list([row('إجمالي الرسوم','',k.fee||0),row('المدفوع','',k.paid||0),row('المتبقي','',(k.fee||0)-(k.paid||0)+' د.أ'),row('قيمة القسط','',Math.round((k.fee||0)/(k.num||1)))])+H('الرسوم والأقساط')+form('fee',feeInputs(k)+inp('num','عدد الأقساط','number',k.num||1))+H('دفعة جديدة')+form('pay',inp('v','المبلغ','number'),'دفع')+list((k.log||[]).map((p,j)=>row(p.v+' د.أ',p.d,pbtn('طباعة الفاتورة','inv:'+j))))+`<nav>${pbtn('فاتورة التسجيل','reg')}</nav>`)}
@@ -137,20 +139,37 @@ return `<div class="sheet inv"><div class="top"><img src="${c.logo||SL}" alt="ل
 function makeDoc(v){const [t,j]=v.split(':'),ids=inCls();
 if(t=='inv')return invoice(+j);
 if(t=='reg')return invoice(null);
+if(t=='outs')return sheet('تقرير المغادرات',table(['الطالب','التاريخ','الساعة','السبب','استلمه'],outRows()));
+if(t=='bus'){const d=busData();return sheet(`كشف باص ${e(d.no)}، الجولة ${e(d.tr)}، ${S.day}`,table(['الطالب','الشعبة','الحالة'],d.rows))}
 if(t=='sch')return sheet('برنامج الحصص، '+S.cls,table(['الوقت','المادة','المعلمة'],db.les.filter(x=>x.c==S.cls).sort((a,b)=>a.h.localeCompare(b.h)).map(x=>[x.h,x.s,x.t])));
 if(t=='day')return sheet(`الحضور والغياب، ${S.cls}، ${S.day}`,db.hol.includes(S.day)?'<p>عطلة</p>':table(['الطالب','الحالة'],ids.map(([k,i])=>[k.n,at(S.day,i)||'لم يسجل'])));
 const days=Object.keys(db.att).filter(d=>d>=S.from&&d<=S.to&&!db.hol.includes(d));
-return sheet(`تقرير الحضور الإجمالي، ${S.cls}، من ${S.from} إلى ${S.to}`,table(['الطالب','حضور','غياب','إجازة'],ids.map(([k,i])=>[k.n,...['حاضر','غائب','إجازة'].map(s=>days.filter(d=>at(d,i)==s).length)])))}
+return sheet(`تقرير الحضور الإجمالي، ${S.cls}، من ${S.from} إلى ${S.to}`,table(['الطالب','حضور','غياب','إجازة','مغادرة'],ids.map(([k,i])=>[k.n,...STS.map(s=>days.filter(d=>at(d,i)==s).length)])))}
 function login(){return H(PARENT?'دخول الأهل':'الدخول')+form('login',inp('u',PARENT?'الرقم الوطني للطالب':'اسم المستخدم أو الإيميل')+inp('pw','الباسورد','password'),'دخول')}
 function accounts(schools){
-const mine=people.filter(x=>schools?x.role=='admin'&&!x.id.endsWith('@nova.app'):x.sid==sid&&(x.role!='admin'||x.id.endsWith('@nova.app'))&&x.role!='parent');
-return H(schools?'المدارس':'حسابات الموظفين')+list(mine.map(x=>row(e(x.name),e(x.id.replace('@nova.app','')+'، '+RN[x.role]),`<button data-k="del" data-v="${e(x.id)}">إيقاف</button>`)))+H(schools?'إضافة مدرسة':'إضافة مستخدم')+form('newuser',inp('name',schools?'اسم المدرسة':'الاسم')+(schools?inp('email','إيميل المدرسة','email'):inp('email','اسم المستخدم (أحرف إنجليزية)'))+inp('pw','الباسورد (6 خانات على الأقل)','text')+(schools?'':'<label>الصلاحية <select name="role"><option value="admin">إدارة</option><option value="teacher">معلمة</option><option value="finance">مالية</option></select></label>'),'إنشاء الحساب')}
+const stopBtn=x=>`<button data-k="del" data-v="${e(x.id)}">إيقاف</button>`,open=s=>`<button data-k="open" data-v="${s}">فتح</button>`;
+const rows=schools?[row(e(mainName||'المدرسة الأولى'),'مدرستك',open('main')),...people.filter(x=>x.role=='admin'&&!x.id.endsWith('@nova.app')).map(x=>row(e(x.name),e(x.id),open(x.sid)+' '+stopBtn(x)))]
+:people.filter(x=>x.sid==sid&&(x.role!='admin'||x.id.endsWith('@nova.app'))&&x.role!='parent').map(x=>row(e(x.name),e(x.id.replace('@nova.app','')+'، '+RN[x.role]),stopBtn(x)));
+return H(schools?'المدارس':'حسابات الموظفين')+list(rows)+H(schools?'إضافة مدرسة':'إضافة مستخدم')+form('newuser',inp('name',schools?'اسم المدرسة':'الاسم')+(schools?inp('addr','الموقع')+inp('phone','رقم التلفون','tel')+'<label>اللوغو <input type="file" name="logo" accept="image/*"></label>'+inp('email','إيميل المدرسة','email'):inp('email','اسم المستخدم (أحرف إنجليزية)'))+inp('pw','الباسورد (6 خانات على الأقل)')+(schools?'':'<label>الصلاحية <select name="role"><option value="admin">إدارة</option><option value="teacher">معلمة</option><option value="finance">مالية</option></select></label>'),'إنشاء الحساب')}
+const STS=['حاضر','غائب','إجازة','مغادرة'];
+function busData(){const nos=db.buses.map(b=>b.no),no=nos.includes(S.bus)?S.bus:nos[0],tr=S.trip||'1';
+return{nos,no,tr,rows:db.kids.map((k,i)=>[k,i]).filter(([k])=>!k.del&&k.bus==no&&k.trip==tr).map(([k,i])=>[k.n,k.c,at(S.day,i)||'لم يسجل'])}}
+const outRows=()=>db.outs.map(o=>[o.n,o.d,o.h,o.why,o.who]);
+function reports(){const m=nav('rep',['الحضور','المغادرات','الباصات']);
+if(S.rep=='المغادرات')return m+`<nav>${pbtn('طباعة المغادرات','outs')}</nav>`+outs();
+if(S.rep=='الباصات'){const d=busData();if(!d.no)return m+row('أضف باص أول من الإدارة');
+const part=(t,f)=>H(t)+list(d.rows.filter(f).map(r=>row(e(r[0]),e(r[1]+'، '+r[2]))));
+return m+inp('day','اليوم','date',S.day)+'<small>رقم الباص</small>'+`<nav>${d.nos.map(n=>`<button data-k="bus" data-v="${e(n)}" aria-pressed="${n==d.no}">${e(n)}</button>`).join('')}</nav><small>الجولة</small><nav>${R.map(r=>`<button data-k="trip" data-v="${r}" aria-pressed="${r==d.tr}">${r}</button>`).join('')}</nav><nav>${pbtn('طباعة كشف الباص','bus')}</nav>`+part('الحاضرون (بيطلعوا بالباص)',r=>r[2]=='حاضر')+part('الغائبون وغيرهم',r=>r[2]!='حاضر')}
+return m+report()}
+function lessonAdmin(){const l=db.les[S.les]||{},edit=db.les[S.les]!==undefined;
+return H('تعديل الحصص')+list(db.les.map((x,i)=>[x,i]).filter(([x])=>x.c==S.cls).map(([x,i])=>row(e(x.s),e(x.h+'، '+x.t),`<button data-k="les" data-v="${i}">تعديل</button>`)))+H(edit?'تعديل الحصة':'إضافة حصة')+(names().length?form('les',inp('h','الوقت','time',l.h)+inp('s','المادة (أو فراغ)','text',l.s)+sel('t','المعلمة',names(),l.t)):row('أضف معلمة أول من الإدارة'))}
 const parts=k=>k.tu==null?[0,k.fee||0,0]:[k.rg||0,k.tu,k.un||0];
 const feeInputs=k=>{const p=k.fee==null?['','','']:parts(k);return inp('rg','رسوم التسجيل','number',p[0])+inp('tu','الرسوم الدراسية','number',p[1])+inp('un','الزي المدرسي','number',p[2])};
 const setFees=(k,f)=>{k.rg=+f.rg;k.tu=+f.tu;k.un=+f.un;k.fee=k.rg+k.tu+k.un};
 function publish(){const can={teacher:['att','posts','notes'],finance:['info']}[role]||['info','att','posts','notes','les','bus','school'];
-db.kids.forEach((k,i)=>{if(!k.nid)return;const {pw,ill,...info}=k;
+db.kids.forEach((k,i)=>{if(!k.nid||(k.del&&db.kids.some(x=>!x.del&&x.nid==k.nid)))return;const {pw,ill,...info}=k;
 const all={info,att:Object.fromEntries(Object.keys(db.att).filter(d=>db.att[d][i]).map(d=>[d,db.att[d][i]])),posts:db.posts.filter(p=>p.c==k.c),notes:db.notes[i]||[],les:db.les.filter(l=>l.c==k.c),bus:db.buses.find(b=>b.no==k.bus)||null,school:db.school};
+if(k.del)Object.assign(all,{info:null,att:{},posts:[],notes:[],les:[],bus:null});
 const d={};for(const f of can){const v=JSON.stringify(all[f]);if(pub[k.nid+f]!==v){pub[k.nid+f]=v;d[f]=v}}
 if(Object.keys(d).length)setDoc(doc(fs,'schools',sid,'parents',k.nid),d,{merge:true}).catch(fail)})}
 function fromParent(d){const x=d.data()||{},g=(f,z)=>x[f]?JSON.parse(x[f]):z;const k=g('info',null);const b=g('bus',null);
@@ -166,9 +185,10 @@ if(S.role=='الحسابات')return S.tab=='المستخدمين'?accounts(fals
 if(S.role=='الإدارة'){
 if(t=='المالية')return finance();
 if(t=='الحضور والغياب')return report();
-if(t=='الحصص')return nav('cls',CL)+`<nav>${pbtn('طباعة برنامج الحصص','sch')}</nav>`+schedule()+H('إضافة للجدول')+form('les',inp('h','الوقت','time')+inp('s','المادة (أو فراغ)')+sel('t','المعلمة',names()))+H('جدول كل معلمة')+nav('tch',names())+byTeacher();
+if(t=='التقارير')return reports();
+if(t=='الحصص')return nav('cls',CL)+`<nav>${pbtn('طباعة برنامج الحصص','sch')}</nav>`+schedule()+lessonAdmin()+H('جدول كل معلمة')+nav('tch',names())+byTeacher();
 const m=nav('sub',['الطلاب','الصفوف','المعلمات','الامتحانات','الباصات','المغادرات']);
-if(S.sub=='الصفوف')return m+H('الصفوف والشعب')+list(CL.map(c=>row(e(c),db.kids.filter(k=>k.c==c).length+' طلاب',`<button data-k="delc" data-v="${e(c)}">حذف</button>`)))+H('إضافة صف وشعبة')+form('class',inp('g','الصف (مثل: الأول)')+inp('s','الشعبة (مثل: أ)'),'إضافة');
+if(S.sub=='الصفوف')return m+H('الصفوف والشعب')+list(CL.map(c=>row(e(c),db.kids.filter(k=>!k.del&&k.c==c).length+' طلاب',`<button data-k="delc" data-v="${e(c)}">حذف</button>`)))+H('إضافة صف وشعبة')+form('class',inp('g','الصف (مثل: الأول)')+inp('s','الشعبة (مثل: أ)'),'إضافة');
 if(S.sub=='المعلمات')return m+teachers();
 if(S.sub=='الباصات')return m+buses();
 if(S.sub=='المغادرات')return m+outs();
@@ -176,7 +196,7 @@ if(S.sub=='الامتحانات')return m+nav('cls',CL)+exams('امتحان')+fo
 return m+students()}
 if(t=='حصصي')return nav('tch',names())+byTeacher();
 const c=nav('cls',CL);
-if(t=='الحضور')return c+list(inCls().map(([k,i])=>row(e(k.n),'',['حاضر','غائب','إجازة'].map(s=>`<button data-k="att" data-v="${i}:${s}" aria-pressed="${at(today,i)==s}">${s}</button>`).join(' '))));
+if(t=='الحضور')return c+list(inCls().map(([k,i])=>row(e(k.n),'',STS.map(s=>`<button data-k="att" data-v="${i}:${s}" aria-pressed="${(S.draft?.[i]||at(today,i))==s}">${s}</button>`).join(' '))))+'<nav><button data-k="send">إرسال الحضور</button></nav>';
 const pick=sel('i','الطالب',inCls().map(x=>x[0].n));
 if(t=='المغادرات')return c+form('out',pick+inp('h','ساعة المغادرة','time')+inp('why','السبب')+inp('who','مين استلمه'),'إرسال للإدارة')+outs();
 if(t=='التقييم')return c+form('note',pick+inp('x','الملاحظة'),'إرسال')+list(inCls().flatMap(([k,i])=>(db.notes[i]||[]).map(x=>row(e(k.n),e(x)))));
@@ -189,15 +209,20 @@ if(S.doc){$('roles').innerHTML=$('tabs').innerHTML='';$('view').innerHTML='<nav 
 $('roles').innerHTML=(allow[u.r].length>1?nav('role',allow[u.r]):'')+'<nav><button data-k="out">تسجيل خروج</button></nav>';
 $('tabs').innerHTML=tabs[S.role].length>1?nav('tab',tabs[S.role]):'';
 $('view').innerHTML=`<h2>${S.role=='الأهل'?'صفحة الأهل':e(u.u)+'، صفحة '+S.role}</h2>`+view()}
-function enter(u){S.user=u;S.role=allow[u.r][0];S.tab=tabs[S.role][0];S.edit=S.kid=null}
+async function go(s){openSid=s;stop.forEach(x=>x());stop=[];say('جاري التحميل…');try{await load(OWNER);say('');enter({u:'المالك',r:s?'ownerin':'owner'});draw()}catch(x){fail(x)}}
+function enter(u){S.doc=null;S.draft={};S.les=null;S.user=u;S.role=allow[u.r][0];S.tab=tabs[S.role][0];S.edit=S.kid=null}
 document.addEventListener('click',ev=>{const {k,v}=ev.target.dataset;
 if(!k){const f=ev.target.form;if(f&&ev.target.tagName=='BUTTON'){ev.preventDefault();if(f.reportValidity())onSubmit({preventDefault(){},target:f})}return}
-if(k=='att'){const [i,s]=v.split(':');(db.att[today]=db.att[today]||{})[i]=s;save()}
+if(k=='att'){const [i,s]=v.split(':');(S.draft=S.draft||{})[i]=s}
+else if(k=='send'){const ids=inCls().map(x=>String(x[1])),mine=Object.entries(S.draft||{}).filter(([i])=>ids.includes(i));if(!mine.length)return say('اختار الحضور أول');db.att[today]={...db.att[today],...Object.fromEntries(mine)};mine.forEach(([i])=>delete S.draft[i]);save();say('تم الإرسال')}
+else if(k=='open'){go(v);return}
+else if(k=='role'&&v=='المالك'&&S.user.r=='ownerin'){go(null);return}
 else if(k=='doprint'){window.print();return}
 else if(k=='print'){S.doc=makeDoc(v)}
 else if(k=='close'){S.doc=null}
 else if(k=='out'){signOut(auth);S.user=S.side=S.me=S.kid=S.edit=null}
-else if(k=='delc'){if(db.kids.some(x=>x.c==v))return say('انقل طلاب الشعبة أول');if(CL.length<2)return say('لازم تضل شعبة وحدة على الأقل');db.school={...db.school,classes:CL.filter(c=>c!=v)};save()}
+else if(k=='rm'){const i=+v;if(S.rm===i){db.kids[i]={...db.kids[i],del:true};S.rm=S.edit=null;save()}else S.rm=i}
+else if(k=='delc'){if(db.kids.some(x=>!x.del&&x.c==v))return say('انقل طلاب الشعبة أول');if(CL.length<2)return say('لازم تضل شعبة وحدة على الأقل');db.school={...db.school,classes:CL.filter(c=>c!=v)};save()}
 else if(k=='del'){deleteDoc(doc(fs,'users',v)).catch(fail);return}
 else if(k=='hol'){db.hol=db.hol.includes(S.day)?db.hol.filter(d=>d!=S.day):[...db.hol,S.day];save()}
 else{S[k]=k=='me'?null:v;if(k=='kid')S.kid=+v;if(k=='edit')S.edit=v=='new'?v:+v;else S.edit=null;if(k=='role')S.tab=tabs[v][0]}
@@ -214,7 +239,7 @@ if(!/^[a-z0-9._+-]{3,}@/.test(email))return say('اسم المستخدم: 3 أح
 say('جاري إنشاء الحساب…');
 try{await createUserWithEmailAndPassword(auth2,email,f.pw);await signOut(auth2);
 await setDoc(doc(fs,'users',email),{sid:to,role:r,name:f.name});
-if(schools)await setDoc(doc(fs,'schools',to,'app','school'),{v:JSON.stringify({...seed.school,name:f.name})});
+if(schools)await setDoc(doc(fs,'schools',to,'app','school'),{v:JSON.stringify({...seed.school,name:f.name,addr:f.addr,phone:f.phone,logo:f.logo&&f.logo.size?await shrink(f.logo):''})});
 ev.target.reset();say('تم إنشاء الحساب')}catch(x){say(x.code=='auth/email-already-in-use'?'اسم المستخدم محجوز، اختر غيره':'خطأ: '+(x.code||x.message))}return}
 if(id=='school'){const file=f.logo;delete f.logo;const logo=file&&file.size?await shrink(file):db.school.logo;db.school={...db.school,...f,logo}}
 if(id=='kid'){f.nid=latin(f.nid);const ppw=latin(f.pw||'');delete f.pw;if(ppw)parentAccount(f,ppw);
@@ -225,7 +250,7 @@ if(id=='class'){const s=f.s.trim().replace(/\s+/g,''),name=f.g.trim()+' '+s;if(!
 if(id=='teacher')db.teachers.push({...f,c:data.getAll('s').join('، ')});
 if(id=='tnote')(db.tn[f.n]=db.tn[f.n]||[]).push(f.x);
 if(id=='bus')db.buses.push(f);
-if(id=='les')db.les.push({...f,c:S.cls});
+if(id=='les'){if(!f.h||!(f.s||'').trim()||!f.t)return say('عبي كل الحقول');const x={...f,c:S.cls};if(db.les[S.les])db.les[S.les]=x;else db.les.push(x);S.les=null}
 if(id=='exam')db.posts.push({...f,t:'امتحان',c:S.cls});
 if(id=='post'){const file=f.img;delete f.img;const img=file&&file.size?await shrink(file):'';if(!img&&!f.x.trim())return;db.posts.push({...f,img:img&&await putImg(img),c:S.cls})}
 if(id=='fee'){const k=db.kids[S.kid];if(+f.rg+ +f.tu+ +f.un<k.paid)return no();setFees(k,f);k.num=+f.num}
@@ -239,6 +264,8 @@ async function load(email){
   db=structuredClone(seed);last={};people=[];let me={sid:'main',role:'owner'};
   if(email!==OWNER){me=(await getDoc(doc(fs,'users',email))).data();if(!me)throw new Error('هذا الحساب موقوف أو غير مفعّل')}
   sid=me.sid;role=me.role;pub={};
+  if(role=='owner'){if(!openSid){const m=(await getDoc(doc(fs,'schools','main','app','school'))).data();mainName=m?JSON.parse(m.v).name:'';
+    stop.push(onSnapshot(collection(fs,'users'),q=>{people=q.docs.map(d=>({...d.data(),id:d.id}));draw()},fail));return}sid=openSid}
   if(role=='parent'){S.me=me.nid;stop.push(onSnapshot(doc(fs,'schools',sid,'parents',me.nid),d=>{fromParent(d);draw()},fail));return}
   const take=(k,d)=>{const v=d.data()?.v;if(v===undefined||v===last[k])return false;last[k]=v;db[k]=JSON.parse(v);return true};
   const keys=canRead[role]||Object.keys(seed),ref=k=>doc(fs,'schools',sid,'app',k);
@@ -254,7 +281,7 @@ async function load(email){
 }
 onAuthStateChanged(auth,async user=>{
   stop.forEach(x=>x());stop=[];
-  if(!user){db=structuredClone(seed);S.user=null;S.doc=null;draw();return}
+  if(!user){openSid=null;db=structuredClone(seed);S.user=null;S.doc=null;draw();return}
   say('جاري تحميل البيانات…');
   try{const email=user.email.toLowerCase();await load(email);say('');enter({u:role=='owner'?'المالك':email.replace('@nova.app',''),r:role});draw()}catch(x){say('خطأ: '+(x.code||x.message));signOut(auth)}
 });
