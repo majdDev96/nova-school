@@ -183,7 +183,7 @@ if(t=='التقييم')return c+form('note',pick+inp('x','الملاحظة'),'إ
 return c+exams()+form('post',sel('t','النوع',['واجب','امتحان'])+inp('x','التفاصيل','text','',false)+inp('d','التاريخ','date')+'<label>صورة <input type="file" name="img" accept="image/*"></label>','إرسال')}
 function draw(){setTimeout(fillImgs,0);CL=db.school.classes?.length?db.school.classes:DEF;if(S.role!='الأهل'&&!CL.includes(S.cls))S.cls=CL[0];const $=i=>document.getElementById(i);
 const c=db.school,u=S.user;if(PARENT||u?.r=='parent')document.title=c.name||'بوابة الأهل';
-$('brand').innerHTML=(c.logo?`<img src="${c.logo}" alt="اللوغو" style="height:44px;vertical-align:middle;margin-inline-end:8px">`:'')+(PARENT||u?.r=='parent'?'':`<img src="${LOGO}" alt="Nova M System School" style="display:block;width:220px;max-width:100%">`)+(c.name?`<small>${e(c.name)}${c.addr?'، '+e(c.addr):''}</small>`:'');
+$('brand').innerHTML=(c.logo?`<img src="${c.logo}" alt="اللوغو" style="height:44px;vertical-align:middle;margin-inline-end:8px">`:'')+(PARENT||u?.r=='parent'?'':`<img src="${LOGO}" alt="Nova M System School" style="display:block;width:220px;max-width:100%">`)+(c.name&&S.role!='المالك'?`<small>${e(c.name)}${c.addr?'، '+e(c.addr):''}</small>`:'');
 if(!u){$('roles').innerHTML=$('tabs').innerHTML='';$('view').innerHTML=login();return}
 if(S.doc){$('roles').innerHTML=$('tabs').innerHTML='';$('view').innerHTML='<nav class="noprint"><button data-k="doprint">طباعة</button><button data-k="close">رجوع</button></nav>'+S.doc;return}
 $('roles').innerHTML=(allow[u.r].length>1?nav('role',allow[u.r]):'')+'<nav><button data-k="out">تسجيل خروج</button></nav>';
