@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nova M System School</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f5ff;--card:#fff;--ink:#14213d;--line:#d9dcf5;--main:#4b3fd1}
+@media(prefers-color-scheme:dark){:root{--bg:#111128;--card:#1b1b38;--ink:#eef;--line:#33335c;--main:#9db4ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Tahoma,sans-serif}
+main{max-width:720px;margin:auto;padding:14px}h1,h2{color:var(--main)}
+input,select,button{font:inherit;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{cursor:pointer;background:linear-gradient(100deg,#1479e8,#8b36bd);color:#fff;border:0}
+form{display:grid;gap:8px;margin:10px 0}label{display:grid}
+.row{display:flex;justify-content:space-between;gap:8px;background:var(--card);border-bottom:1px solid var(--line);padding:10px}
+#msg{font-weight:bold}[hidden]{display:none!important}img{max-height:80px}
+</style>
+</head>
+<body>
+<main>
+<h1>Nova M System School</h1>
+<div id="msg" role="status">جاري الاتصال…</div>
+
+<form id="login" hidden>
+<label>الإيميل <input name="email" type="email" required></label>
+<label>الباسورد <input name="pw" type="password" required></label>
+<button>دخول</button>
+<button type="button" id="reset">نسيت الباسورد</button>
+</form>
+
+<div id="app" hidden>
+<button id="out">تسجيل خروج</button>
+<div id="head"></div>
+
+<h2>إعدادات المدرسة</h2>
+<form id="school">
+<label>اسم المدرسة <input name="name" required></label>
+<label>رقم التلفون <input name="phone" type="tel" required></label>
+<label>الموقع <input name="addr" required></label>
+<label>اللوغو <input name="logo" type="file" accept="image/*"></label>
+<button>حفظ الإعدادات</button>
+</form>
+
+<h2>الطلاب</h2>
+<label>الشعبة <select id="cls"><option>تمهيدي أ</option><option>بستان ب</option></select></label>
+<div id="list"></div>
+<h2 id="ftitle">إضافة طالب</h2>
+<form id="student">
+<label>اسم الطالب الرباعي <input name="n" required></label>
+<label>الرقم الوطني <input name="nid" inputmode="numeric" required></label>
+<label>اسم ولي الأمر <input name="parent" required></label>
+<label>هاتف ولي الأمر <input name="phone" type="tel" required></label>
+<label>هل يعاني من مرض؟ <input name="ill"></label>
+<button>حفظ الطالب</button>
+<button type="reset">طالب جديد</button>
+</form>
+</div>
+</main>
+
+<script type="module">
+import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {getAuth,signInWithEmailAndPassword,sendPasswordResetEmail,onAuthStateChanged,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import {getFirestore,doc,collection,setDoc,addDoc,onSnapshot} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const fb=initializeApp({
+apiKey:"AIzaSyCBAGwiBNvaMCj0kWGjBo5AB8nicidxQ7k",
+authDomain:"nova-school-e6764.firebaseapp.com",
+projectId:"nova-school-e6764",
+storageBucket:"nova-school-e6764.firebasestorage.app",
+messagingSenderId:"723819930615",
+appId:"1:723819930615:web:685067489e6e7ef82bc4f2"
+});
+const auth=getAuth(fb),db=getFirestore(fb);
+const $=id=>document.getElementById(id);
+const school=doc(db,'schools','main'),students=collection(school,'students');
+let all=[],editing=null,stop=[];
+const say=t=>$('msg').textContent=t;
+const fail=e=>say('خطأ: '+(e.code||e.message));
+const el=(tag,text)=>{const x=document.createElement(tag);x.textContent=text;return x};
+
+function draw(){
+  const rows=all.filter(s=>s.c===$('cls').value).map(s=>{
+    const row=el('div','');row.className='row';
+    const b=el('button','تعديل');
+    b.onclick=()=>{editing=s.id;$('ftitle').textContent='تعديل: '+s.n;
+      for(const k of ['n','nid','parent','phone','ill'])$('student').elements[k].value=s[k]||''};
+    row.append(el('span',s.n),b);return row});
+  $('list').replaceChildren(...(rows.length?rows:[el('p','لا يوجد طلاب بعد')]));
+}
+
+onAuthStateChanged(auth,user=>{
+  stop.forEach(f=>f());stop=[];all=[];
+  $('login').hidden=!!user;$('app').hidden=!user;say('');
+  if(!user)return;
+  stop.push(onSnapshot(school,s=>{
+    const d=s.data()||{},f=$('school').elements;
+    f.name.value=d.name||'';f.phone.value=d.phone||'';f.addr.value=d.addr||'';
+    const head=[el('h2',d.name||'')];
+    if(d.logo){const i=el('img','');i.src=d.logo;i.alt='لوغو المدرسة';head.unshift(i)}
+    $('head').replaceChildren(...head);
+  },fail));
+  stop.push(onSnapshot(students,q=>{all=q.docs.map(d=>({...d.data(),id:d.id}));draw()},fail));
+});
+
+$('login').onsubmit=e=>{e.preventDefault();const f=e.target.elements;say('جاري الدخول…');
+  signInWithEmailAndPassword(auth,f.email.value.trim(),f.pw.value).catch(fail)};
+$('reset').onclick=()=>{const m=$('login').elements.email.value.trim();
+  if(!m)return say('اكتب الإيميل أول');
+  sendPasswordResetEmail(auth,m).then(()=>say('افحص إيميلك')).catch(fail)};
+$('out').onclick=()=>signOut(auth);
+$('cls').onchange=draw;
+$('student').onreset=()=>{editing=null;$('ftitle').textContent='إضافة طالب'};
+$('student').onsubmit=async e=>{e.preventDefault();
+  const data={...Object.fromEntries(new FormData(e.target)),c:$('cls').value};
+  say('جاري الحفظ…');
+  try{
+    if(editing)await setDoc(doc(students,editing),data,{merge:true});else await addDoc(students,data);
+    e.target.reset();say('تم الحفظ');
+  }catch(err){fail(err)}
+};
+$('school').onsubmit=async e=>{e.preventDefault();
+  const {logo,...data}=Object.fromEntries(new FormData(e.target));
+  say('جاري الحفظ…');
+  try{
+    if(logo&&logo.size){
+      const b=await createImageBitmap(logo),k=Math.min(1,400/Math.max(b.width,b.height)),c=document.createElement('canvas');
+      c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+      data.logo=c.toDataURL('image/png');
+    }
+    await setDoc(school,data,{merge:true});say('تم الحفظ');
+  }catch(err){fail(err)}
+};
+</script>
+</body>
+</html>
