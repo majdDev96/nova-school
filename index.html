@@ -53,8 +53,9 @@ const SL='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAYEBAUEBAYFBQU
 const CL=['تمهيدي أ','بستان ب'],R=['1','2'];
 const kid=(n,c,nid,fee,paid)=>({n,c,nid,fee,paid,num:4,p:'ولي الأمر 0790000000',ill:'',bus:'1',trip:'1'});
 const seed={kids:[],teachers:[],buses:[],les:[],att:{},hol:[],posts:[],notes:{},tn:{},outs:[],msg:[],seq:0,school:{name:'',addr:'',phone:'',email:'',logo:'',tag:'تعليم .. تربية .. بناء مستقبل أفضل',year:'2027'}};
+const toMail=u=>{u=String(u).trim().toLowerCase();return u.includes('@')?u:u+'@nova.app'};
 const OWNER='majd.althaher.2@gmail.com';
-const allow={owner:['الإدارة','المعلمة','المالك'],admin:['الإدارة','المعلمة','الحسابات'],teacher:['المعلمة'],finance:['المالية']};
+const allow={owner:['الإدارة','المعلمة','الحسابات','المالك'],admin:['الإدارة','المعلمة','الحسابات'],teacher:['المعلمة'],finance:['المالية']};
 const RN={admin:'إدارة المدرسة',teacher:'معلمة',finance:'مالية'};
 let sid='main',role='',people=[];
 const canRead={teacher:['kids','att','hol','posts','notes','les','school','outs'],finance:['kids','school','seq']};
@@ -128,10 +129,10 @@ if(t=='sch')return sheet('برنامج الحصص، '+S.cls,table(['الوقت',
 if(t=='day')return sheet(`الحضور والغياب، ${S.cls}، ${S.day}`,db.hol.includes(S.day)?'<p>عطلة</p>':table(['الطالب','الحالة'],ids.map(([k,i])=>[k.n,at(S.day,i)||'لم يسجل'])));
 const days=Object.keys(db.att).filter(d=>d>=S.from&&d<=S.to&&!db.hol.includes(d));
 return sheet(`تقرير الحضور الإجمالي، ${S.cls}، من ${S.from} إلى ${S.to}`,table(['الطالب','حضور','غياب','إجازة'],ids.map(([k,i])=>[k.n,...['حاضر','غائب','إجازة'].map(s=>days.filter(d=>at(d,i)==s).length)])))}
-function login(){return H('الدخول')+form('login',inp('u','الإيميل','email')+inp('pw','الباسورد','password'),'دخول')}
+function login(){return H('الدخول')+form('login',inp('u','اسم المستخدم أو الإيميل')+inp('pw','الباسورد','password'),'دخول')}
 function accounts(schools){
-const mine=people.filter(x=>schools?x.role=='admin':x.role!='admin');
-return H(schools?'المدارس':'حسابات الموظفين')+list(mine.map(x=>row(e(x.name),e(x.id+'، '+RN[x.role]),`<button data-k="del" data-v="${e(x.id)}">إيقاف</button>`)))+H(schools?'إضافة مدرسة':'إضافة مستخدم')+form('newuser',inp('name',schools?'اسم المدرسة':'الاسم')+inp('email','الإيميل','email')+inp('pw','الباسورد (6 خانات على الأقل)','text')+(schools?'':'<label>الصلاحية <select name="role"><option value="teacher">معلمة</option><option value="finance">مالية</option></select></label>'),'إنشاء الحساب')}
+const mine=people.filter(x=>schools?x.role=='admin'&&!x.id.endsWith('@nova.app'):x.sid==sid&&(x.role!='admin'||x.id.endsWith('@nova.app')));
+return H(schools?'المدارس':'حسابات الموظفين')+list(mine.map(x=>row(e(x.name),e(x.id.replace('@nova.app','')+'، '+RN[x.role]),`<button data-k="del" data-v="${e(x.id)}">إيقاف</button>`)))+H(schools?'إضافة مدرسة':'إضافة مستخدم')+form('newuser',inp('name',schools?'اسم المدرسة':'الاسم')+(schools?inp('email','إيميل المدرسة','email'):inp('email','اسم المستخدم (أحرف إنجليزية)'))+inp('pw','الباسورد (6 خانات على الأقل)','text')+(schools?'':'<label>الصلاحية <select name="role"><option value="admin">إدارة</option><option value="teacher">معلمة</option><option value="finance">مالية</option></select></label>'),'إنشاء الحساب')}
 function view(){const t=S.tab;
 if(S.role=='الأهل')return parent();
 if(S.role=='المالية')return finance();
@@ -180,13 +181,14 @@ const latin=s=>String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)
 async function onSubmit(ev){ev.preventDefault();const id=ev.target.id,data=new FormData(ev.target),f=Object.fromEntries(data);
 const who=()=>inCls().find(x=>x[0].n==f.i);
 const no=()=>ev.target.insertAdjacentHTML('beforeend','<small class="bad">البيانات غير صحيحة</small>');
-if(id=='login'){say('جاري الدخول…');signInWithEmailAndPassword(auth,f.u.trim(),f.pw).catch(x=>say('البيانات غير صحيحة ('+x.code+')'));return}
-if(id=='newuser'){const email=f.email.trim().toLowerCase(),schools=S.role=='المالك',r=schools?'admin':f.role,to=schools?'s'+Date.now():sid;
+if(id=='login'){say('جاري الدخول…');signInWithEmailAndPassword(auth,toMail(f.u),f.pw).catch(x=>say('البيانات غير صحيحة ('+x.code+')'));return}
+if(id=='newuser'){const email=toMail(f.email),schools=S.role=='المالك',r=schools?'admin':f.role,to=schools?'s'+Date.now():sid;
+if(!/^[a-z0-9._+-]{3,}@/.test(email))return say('اسم المستخدم: 3 أحرف إنجليزية أو أرقام على الأقل، بدون فراغات');
 say('جاري إنشاء الحساب…');
 try{await createUserWithEmailAndPassword(auth2,email,f.pw);await signOut(auth2);
 await setDoc(doc(fs,'users',email),{sid:to,role:r,name:f.name});
 if(schools)await setDoc(doc(fs,'schools',to,'app','school'),{v:JSON.stringify({...seed.school,name:f.name})});
-ev.target.reset();say('تم إنشاء الحساب')}catch(x){say(x.code=='auth/email-already-in-use'?'هذا الإيميل مستخدم من قبل':'خطأ: '+(x.code||x.message))}return}
+ev.target.reset();say('تم إنشاء الحساب')}catch(x){say(x.code=='auth/email-already-in-use'?'اسم المستخدم محجوز، اختر غيره':'خطأ: '+(x.code||x.message))}return}
 if(id=='school'){const file=f.logo;delete f.logo;const logo=file&&file.size?await shrink(file):db.school.logo;db.school={...db.school,...f,logo}}
 if(id=='kid'){const old=db.kids[S.edit],total=+f.rg+ +f.tu+ +f.un,down=+f.down||0;if(total<(old?old.paid:down)||down<0)return no();delete f.down;
 const k=old||db.kids[db.kids.push({paid:0,num:1})-1];Object.assign(k,f);setFees(k,f);S.cls=f.c;S.edit=null;
@@ -219,7 +221,7 @@ onAuthStateChanged(auth,async user=>{
   stop.forEach(x=>x());stop=[];
   if(!user){db=structuredClone(seed);S.user=null;S.doc=null;draw();return}
   say('جاري تحميل البيانات…');
-  try{const email=user.email.toLowerCase();await load(email);say('');enter({u:role=='owner'?'المالك':email,r:role});draw()}catch(x){say('خطأ: '+(x.code||x.message));signOut(auth)}
+  try{const email=user.email.toLowerCase();await load(email);say('');enter({u:role=='owner'?'المالك':email.replace('@nova.app',''),r:role});draw()}catch(x){say('خطأ: '+(x.code||x.message));signOut(auth)}
 });
 draw();
 </script>
