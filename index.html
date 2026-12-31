@@ -13,7 +13,7 @@ input,select,button{font:inherit;padding:8px 12px;border-radius:10px;border:1px 
 button{cursor:pointer;background:linear-gradient(100deg,#1479e8,#8b36bd);color:#fff;border:0}
 form{display:grid;gap:8px;margin:10px 0}label{display:grid}
 .row{display:flex;justify-content:space-between;gap:8px;background:var(--card);border-bottom:1px solid var(--line);padding:10px}
-#msg{font-weight:bold}[hidden]{display:none!important}img{max-height:80px}
+#msg{font-weight:bold;position:sticky;top:0;background:var(--bg)}button[aria-pressed=false]{background:var(--card);color:var(--ink);border:1px solid var(--line)}.row{flex-wrap:wrap}[hidden]{display:none!important}img{max-height:80px}
 </style>
 </head>
 <body>
@@ -44,6 +44,14 @@ form{display:grid;gap:8px;margin:10px 0}label{display:grid}
 <h2>الطلاب</h2>
 <label>الشعبة <select id="cls"><option>تمهيدي أ</option><option>بستان ب</option></select></label>
 <div id="list"></div>
+<h2>الحضور والغياب</h2>
+<label>اليوم <input id="day" type="date"></label>
+<p id="sum"></p>
+<div id="att"></div>
+<p><button id="hol" type="button"></button></p>
+<h2>التقرير الإجمالي</h2>
+<label>من <input id="from" type="date"></label><label>إلى <input id="to" type="date"></label>
+<div id="rep"></div>
 <h2 id="ftitle">إضافة طالب</h2>
 <form id="student">
 <label>اسم الطالب الرباعي <input name="n" required></label>
@@ -73,7 +81,23 @@ appId:"1:723819930615:web:685067489e6e7ef82bc4f2"
 const auth=getAuth(fb),db=getFirestore(fb);
 const $=id=>document.getElementById(id);
 const school=doc(db,'schools','main'),students=collection(school,'students');
-let all=[],editing=null,stop=[];
+let all=[],editing=null,stop=[],att={};
+const attCol=collection(school,'attendance'),today=new Date().toLocaleDateString('en-CA');
+$('day').value=$('to').value=today;$('from').value=today.slice(0,8)+'01';
+const STATES=['حاضر','غائب','إجازة'];
+function drawAtt(){
+  const day=$('day').value,rec=att[day]||{},mine=all.filter(s=>s.c===$('cls').value);
+  $('hol').textContent=rec.holiday?'إلغاء العطلة':'تسجيل هذا اليوم كعطلة';
+  $('sum').textContent=rec.holiday?'هذا اليوم عطلة':STATES.map(t=>t+' '+mine.filter(s=>rec[s.id]===t).length).join('، ');
+  $('att').replaceChildren(...(rec.holiday?[]:mine.map(s=>{
+    const row=el('div','');row.className='row';const box=el('span','');
+    for(const t of STATES){const b=el('button',t);b.type='button';b.setAttribute('aria-pressed',rec[s.id]===t);
+      b.onclick=()=>setDoc(doc(attCol,day),{[s.id]:t},{merge:true}).catch(fail);box.append(b,' ')}
+    row.append(el('span',s.n),box);return row})));
+  const days=Object.keys(att).filter(d=>d>=$('from').value&&d<=$('to').value&&!att[d].holiday);
+  $('rep').replaceChildren(...mine.map(s=>{const row=el('div','');row.className='row';
+    row.append(el('span',s.n),el('span',STATES.map(t=>t+' '+days.filter(d=>att[d][s.id]===t).length).join('، ')));return row}));
+}
 const say=t=>$('msg').textContent=t;
 const fail=e=>say('خطأ: '+(e.code||e.message));
 const el=(tag,text)=>{const x=document.createElement(tag);x.textContent=text;return x};
@@ -86,10 +110,11 @@ function draw(){
       for(const k of ['n','nid','parent','phone','ill'])$('student').elements[k].value=s[k]||''};
     row.append(el('span',s.n),b);return row});
   $('list').replaceChildren(...(rows.length?rows:[el('p','لا يوجد طلاب بعد')]));
+  drawAtt();
 }
 
 onAuthStateChanged(auth,user=>{
-  stop.forEach(f=>f());stop=[];all=[];
+  stop.forEach(f=>f());stop=[];all=[];att={};
   $('login').hidden=!!user;$('app').hidden=!user;say('');
   if(!user)return;
   stop.push(onSnapshot(school,s=>{
@@ -100,6 +125,7 @@ onAuthStateChanged(auth,user=>{
     $('head').replaceChildren(...head);
   },fail));
   stop.push(onSnapshot(students,q=>{all=q.docs.map(d=>({...d.data(),id:d.id}));draw()},fail));
+  stop.push(onSnapshot(attCol,q=>{att=Object.fromEntries(q.docs.map(d=>[d.id,d.data()]));drawAtt()},fail));
 });
 
 $('login').onsubmit=e=>{e.preventDefault();const f=e.target.elements;say('جاري الدخول…');
@@ -109,6 +135,8 @@ $('reset').onclick=()=>{const m=$('login').elements.email.value.trim();
   sendPasswordResetEmail(auth,m).then(()=>say('افحص إيميلك')).catch(fail)};
 $('out').onclick=()=>signOut(auth);
 $('cls').onchange=draw;
+$('day').onchange=$('from').onchange=$('to').onchange=drawAtt;
+$('hol').onclick=()=>{const d=$('day').value;if(d)setDoc(doc(attCol,d),{holiday:!(att[d]||{}).holiday},{merge:true}).catch(fail)};
 $('student').onreset=()=>{editing=null;$('ftitle').textContent='إضافة طالب'};
 $('student').onsubmit=async e=>{e.preventDefault();
   const data={...Object.fromEntries(new FormData(e.target)),c:$('cls').value};
